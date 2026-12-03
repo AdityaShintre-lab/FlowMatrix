@@ -379,8 +379,14 @@ export default function NetworkCanvas({
   const cyRef = useRef(null);
   const rafRef = useRef(null);
   const pillSizesRef = useRef({});
+  const graphDataRef = useRef(graph);
+  const layoutSignatureRef = useRef('');
 
   const [pillPositions, setPillPositions] = useState({});
+  const [flowPaths, setFlowPaths] = useState([]);
+  const [motionEnabled, setMotionEnabled] = useState(
+    () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [zoomPct, setZoomPct] = useState(100);
   // Legend starts collapsed on narrower screens so it does not cover junctions
@@ -398,6 +404,17 @@ export default function NetworkCanvas({
     onMoveJunction,
     onBatchMoveJunctions,
   });
+
+  useEffect(() => {
+    graphDataRef.current = graph;
+  }, [graph]);
+
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setMotionEnabled(!query.matches);
+    query.addEventListener?.('change', update);
+    return () => query.removeEventListener?.('change', update);
+  }, []);
 
   useEffect(() => {
     toolModeRef.current = toolMode;
@@ -426,8 +443,46 @@ export default function NetworkCanvas({
       const el = containerRef.current;
       if (!cy || !el) return;
       const rect = { width: el.clientWidth, height: el.clientHeight };
-      setCanvasSize(rect);
-      setPillPositions(computeNonOverlappingPillLayout(cy, pillSizesRef.current, rect));
+      const pan = cy.pan();
+      const signatureParts = [
+        cy.zoom().toFixed(4), pan.x.toFixed(1), pan.y.toFixed(1),
+        rect.width, rect.height,
+      ];
+      cy.nodes().forEach((node) => {
+        const p = node.position();
+        signatureParts.push(`${node.id()}@${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+      });
+      cy.edges().forEach((edge) => signatureParts.push(
+        `${edge.id()}>${edge.source().id()}>${edge.target().id()}`
+      ));
+      Object.keys(pillSizesRef.current).sort().forEach((id) => {
+        const size = pillSizesRef.current[id];
+        signatureParts.push(`${id}:${size.width}x${size.height}`);
+      });
+      const signature = signatureParts.join('|');
+      if (signature !== layoutSignatureRef.current) {
+        const positions = computeNonOverlappingPillLayout(cy, pillSizesRef.current, rect);
+        if (Object.keys(positions).length === cy.edges().length) {
+          layoutSignatureRef.current = signature;
+        }
+        setCanvasSize((prev) =>
+          prev.width === rect.width && prev.height === rect.height ? prev : rect
+        );
+        setPillPositions(positions);
+      }
+      const paths = graphDataRef.current.roads.flatMap((road) => {
+        const source = cy.getElementById(road.from);
+        const target = cy.getElementById(road.to);
+        if (!source.length || !target.length) return [];
+        const a = source.renderedPosition();
+        const b = target.renderedPosition();
+        return [{
+          id: road.id,
+          d: `M ${a.x} ${a.y} L ${b.x} ${b.y}`,
+          tone: road.measuredFlow !== null && road.measuredFlow !== undefined ? 'measured' : 'derived',
+        }];
+      });
+      setFlowPaths(paths);
       setZoomPct(Math.round(cy.zoom() * 100));
     });
   }, []);
@@ -663,6 +718,38 @@ export default function NetworkCanvas({
     <div className="canvas-wrapper">
       <div ref={containerRef} className="cy-container" />
 
+      <svg
+        className={`flow-effects ${motionEnabled ? 'motion-on' : 'motion-off'}`}
+        width={canvasSize.width}
+        height={canvasSize.height}
+        viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`}
+        aria-hidden="true"
+      >
+        <defs>
+          <filter id="flow-glow"><feGaussianBlur stdDeviation="3" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+        </defs>
+        {flowPaths.map((path) => (
+          <g key={path.id} className={`flow-path-group ${path.tone}`}>
+            <path id={`flow-path-${path.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`} d={path.d} className="flow-path-shadow" />
+            <path d={path.d} className="flow-path-core" />
+            {motionEnabled && (
+              <>
+                <circle r="3.4" className="flow-particle">
+                  <animateMotion dur="2.8s" repeatCount="indefinite">
+                    <mpath href={`#flow-path-${path.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`} />
+                  </animateMotion>
+                </circle>
+                <circle r="2.2" className="flow-particle secondary">
+                  <animateMotion dur="2.8s" begin="-1.4s" repeatCount="indefinite">
+                    <mpath href={`#flow-path-${path.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`} />
+                  </animateMotion>
+                </circle>
+              </>
+            )}
+          </g>
+        ))}
+      </svg>
+
       <RoadPillOverlay
         roads={graph.roads}
         pillPositions={pillPositions}
@@ -777,6 +864,15 @@ export default function NetworkCanvas({
         >
           <Maximize2 size={13} />
           <span>Fit</span>
+        </button>
+        <button
+          type="button"
+          className={`canvas-ctrl-btn flow-toggle ${motionEnabled ? 'active' : ''}`}
+          onClick={() => setMotionEnabled((enabled) => !enabled)}
+          aria-pressed={motionEnabled}
+          title="Toggle animated directional traffic paths"
+        >
+          <span>{motionEnabled ? 'Flow On' : 'Flow Off'}</span>
         </button>
       </div>
     </div>

@@ -1011,3 +1011,73 @@
     height: auto;
   }
 }
+
+
+/* FlowMatrix 2.5D directional traffic layer */
+.flow-effects {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: visible;
+  pointer-events: none;
+}
+.flow-path-shadow {
+  fill: none;
+  stroke: rgba(15, 118, 110, .13);
+  stroke-width: 10;
+  stroke-linecap: round;
+  filter: drop-shadow(0 5px 5px rgba(15, 35, 28, .16));
+}
+.flow-path-core {
+  fill: none;
+  stroke: rgba(4, 120, 87, .2);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.flow-path-group.measured .flow-path-core { stroke: rgba(15, 118, 110, .34); }
+.flow-particle {
+  fill: #0F766E;
+  stroke: #FFFFFF;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 5px rgba(15, 118, 110, .75));
+}
+.flow-particle.secondary { fill: #34D399; opacity: .8; }
+.flow-effects.motion-off .flow-particle { display: none; }
+.flow-toggle.active {
+  color: var(--emerald);
+  background: var(--emerald-soft);
+  font-weight: 700;
+}
+.equation-row.pinned {
+  border-color: var(--emerald);
+  background: var(--emerald-soft);
+  box-shadow: inset 3px 0 0 var(--emerald);
+}
+.equation-row[role="button"] { cursor: pointer; }
+.equation-row[role="button"]:focus-visible {
+  outline: 2px solid var(--emerald);
+  outline-offset: 2px;
+}
+.road-explanation p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.road-explanation .road-explanation-note {
+  margin-top: 8px;
+  color: var(--ink-muted);
+  font-size: 11.5px;
+}
+.road-explanation .road-explanation-warning {
+  margin-top: 8px;
+  color: var(--conflict-red);
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow-effects .flow-particle { display: none; }
+  .math-drawer, .road-pill, .btn { transition: none !important; }
+}
+@media (max-width: 767px) {
+  .canvas-controls { max-width: calc(100% - 20px); flex-wrap: wrap; }
+  .flow-effects { opacity: .72; }
+}

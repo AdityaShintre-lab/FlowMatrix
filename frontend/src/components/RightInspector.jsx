@@ -256,6 +256,30 @@ export default function RightInspector({
         {/* Mode B — Road Inspector */}
         {selectedRoad && (
           <>
+            <div className="card road-explanation">
+              <h3 className="card-title">Why this road has this result</h3>
+              <p>
+                {selectedRoadAnalysis?.provenance === 'measured'
+                  ? `A sensor directly measured ${selectedRoadAnalysis.measuredFlow ?? selectedRoad.measuredFlow ?? 'this road'} vehicles per hour.`
+                  : selectedRoadAnalysis?.algebraicStatus === 'exact'
+                  ? `The conservation equations determine this road uniquely as ${selectedRoadAnalysis.exactValue} vehicles per hour. Its value is independent of all free variables.`
+                  : selectedRoadAnalysis?.algebraicStatus === 'inconsistent'
+                  ? 'The current equation system is inconsistent, so this road cannot be assigned a valid algebraic solution until the conflicting observations are resolved.'
+                  : selectedRoadAnalysis?.parametricExpr
+                  ? `This road depends on at least one free variable: ${selectedRoadAnalysis.parametricExpr}. The current measurements do not determine one exact value.`
+                  : 'The available equations do not determine a unique value for this road.'}
+              </p>
+              {selectedRoadAnalysis?.displayStatus === 'bounded' && selectedRoadAnalysis?.bounds && (
+                <p className="road-explanation-note">
+                  Physical constraints narrow its feasible range to {selectedRoadAnalysis.bounds.min ?? '−∞'}–{selectedRoadAnalysis.bounds.max ?? '∞'} vehicles per hour. This is an LP bound, not an exact RREF value.
+                </p>
+              )}
+              {selectedRoadAnalysis?.physicalValidity && selectedRoadAnalysis.physicalValidity !== 'valid' && (
+                <p className="road-explanation-warning">
+                  Physical check: {selectedRoadAnalysis.physicalValidity.replaceAll('_', ' ')}.
+                </p>
+              )}
+            </div>
             <div className="card">
               <h3 className="card-title">Independent Dimensions</h3>
               <div className="dimension-row">

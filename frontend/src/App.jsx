@@ -49,6 +49,7 @@ export default function App() {
 
   const [highlightedJunctionId, setHighlightedJunctionId] = useState(null);
   const [highlightedRoadIds, setHighlightedRoadIds] = useState(() => new Set());
+  const [pinnedEquationKey, setPinnedEquationKey] = useState(null);
 
   const graphRef = useRef(graph);
   useEffect(() => {
@@ -175,36 +176,35 @@ export default function App() {
   }, [presentationMode, shortcutsOpen]);
 
   // Graph mutations
+  // Keep state updaters pure: React StrictMode may invoke updater functions more than once.
   const handleAddJunction = useCallback((pos) => {
-    setGraph((prev) => {
-      const id = nextSequentialId(prev.junctions, 'J');
-      const next = {
-        ...prev,
-        junctions: [
-          ...prev.junctions,
-          { id, externalInflow: 0, externalOutflow: 0, x: pos.x, y: pos.y },
-        ],
-      };
-      setSelection({ type: 'junction', id });
-      return next;
-    });
+    const current = graphRef.current;
+    const id = nextSequentialId(current.junctions, 'J');
+    const next = {
+      ...current,
+      junctions: [...current.junctions, {
+        id, externalInflow: 0, externalOutflow: 0, x: pos.x, y: pos.y,
+      }],
+    };
+    graphRef.current = next;
+    setGraph(next);
+    setSelection({ type: 'junction', id });
     setActiveScenarioId(null);
     setSolverTrigger((n) => n + 1);
   }, []);
 
   const handleAddRoad = useCallback((fromId, toId) => {
-    setGraph((prev) => {
-      const id = nextSequentialId(prev.roads, 'R');
-      const next = {
-        ...prev,
-        roads: [
-          ...prev.roads,
-          { id, from: fromId, to: toId, measuredFlow: null, capacity: null },
-        ],
-      };
-      setSelection({ type: 'road', id });
-      return next;
-    });
+    const current = graphRef.current;
+    const id = nextSequentialId(current.roads, 'R');
+    const next = {
+      ...current,
+      roads: [...current.roads, {
+        id, from: fromId, to: toId, measuredFlow: null, capacity: null,
+      }],
+    };
+    graphRef.current = next;
+    setGraph(next);
+    setSelection({ type: 'road', id });
     setActiveScenarioId(null);
     setSolverTrigger((n) => n + 1);
   }, []);
@@ -277,9 +277,29 @@ export default function App() {
   }, []);
 
   const handleHoverEquation = useCallback((jId, roadIds) => {
+    if (pinnedEquationKey) return;
     setHighlightedJunctionId(jId);
     setHighlightedRoadIds(new Set(roadIds || []));
-  }, []);
+  }, [pinnedEquationKey]);
+
+  const handlePinEquation = useCallback((equation) => {
+    if (!equation) {
+      setPinnedEquationKey(null);
+      setHighlightedJunctionId(null);
+      setHighlightedRoadIds(new Set());
+      return;
+    }
+    const key = `${equation.sourceType}-${equation.sourceId}`;
+    if (pinnedEquationKey === key) {
+      setPinnedEquationKey(null);
+      setHighlightedJunctionId(null);
+      setHighlightedRoadIds(new Set());
+      return;
+    }
+    setPinnedEquationKey(key);
+    setHighlightedJunctionId(equation.sourceType === 'junction' ? equation.sourceId : null);
+    setHighlightedRoadIds(new Set(equation.incidentRoadIds || []));
+  }, [pinnedEquationKey]);
 
   return (
     <div className="app-shell">
@@ -388,6 +408,8 @@ export default function App() {
           onChangeTab={setDrawerTab}
           analysis={analysis}
           onHoverEquation={handleHoverEquation}
+          onPinEquation={handlePinEquation}
+          pinnedEquationKey={pinnedEquationKey}
         />
       </div>
 

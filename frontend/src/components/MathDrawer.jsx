@@ -9,6 +9,8 @@ export default function MathDrawer({
   onChangeTab,
   analysis,
   onHoverEquation,
+  onPinEquation,
+  pinnedEquationKey,
 }) {
   const summary = analysis?.summary;
   const math = analysis?.math;
@@ -115,14 +117,27 @@ export default function MathDrawer({
                   return (
                     <div
                       key={`${eq.sourceType}-${eq.sourceId}-${idx}`}
-                      className={`equation-row ${isConflict ? 'conflict' : ''}`}
+                      className={`equation-row ${isConflict ? 'conflict' : ''} ${pinnedEquationKey === `${eq.sourceType}-${eq.sourceId}` ? 'pinned' : ''}`}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={pinnedEquationKey === `${eq.sourceType}-${eq.sourceId}`}
+                      title="Click or press Enter to pin this equation and highlight its network elements"
+                      onClick={() => onPinEquation?.(eq)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          onPinEquation?.(eq);
+                        }
+                      }}
                       onMouseEnter={() =>
                         onHoverEquation(
                           eq.sourceType === 'junction' ? eq.sourceId : null,
                           eq.incidentRoadIds || []
                         )
                       }
-                      onMouseLeave={() => onHoverEquation(null, [])}
+                      onMouseLeave={() => {
+                        if (!pinnedEquationKey) onHoverEquation(null, []);
+                      }}
                     >
                       <span className="mono" style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
                         {eq.sourceType === 'junction' ? `Junction ${eq.sourceId}` : `Sensor ${eq.sourceId}`}
