@@ -381,6 +381,7 @@ export default function NetworkCanvas({
   const pillSizesRef = useRef({});
   const graphDataRef = useRef(graph);
   const layoutSignatureRef = useRef('');
+  const flowSignatureRef = useRef('');
 
   const [pillPositions, setPillPositions] = useState({});
   const [flowPaths, setFlowPaths] = useState([]);
@@ -470,19 +471,40 @@ export default function NetworkCanvas({
         );
         setPillPositions(positions);
       }
+      const zoom = cy.zoom();
+      const panNow = cy.pan();
+      const toScreen = (point) => point && ({
+        x: point.x * zoom + panNow.x,
+        y: point.y * zoom + panNow.y,
+      });
       const paths = graphDataRef.current.roads.flatMap((road) => {
-        const source = cy.getElementById(road.from);
-        const target = cy.getElementById(road.to);
-        if (!source.length || !target.length) return [];
-        const a = source.renderedPosition();
-        const b = target.renderedPosition();
+        const edge = cy.getElementById(road.id);
+        if (!edge.length) return [];
+        const start = toScreen(edge.sourceEndpoint());
+        const end = toScreen(edge.targetEndpoint());
+        const middle = toScreen(edge.midpoint());
+        if (!start || !end || !middle) return [];
+        const span = Math.hypot(end.x - start.x, end.y - start.y);
+        const curved = span >= 4 && !edge.isLoop();
+        // Use Cytoscape's own quadratic geometry so animated particles follow the
+        // same curved lane as the visible directed edge (including reverse roads).
+        const control = curved ? {
+          x: 2 * middle.x - (start.x + end.x) / 2,
+          y: 2 * middle.y - (start.y + end.y) / 2,
+        } : null;
         return [{
           id: road.id,
-          d: `M ${a.x} ${a.y} L ${b.x} ${b.y}`,
+          d: curved
+            ? `M ${start.x} ${start.y} Q ${control.x} ${control.y} ${end.x} ${end.y}`
+            : `M ${start.x} ${start.y} L ${end.x} ${end.y}`,
           tone: road.measuredFlow !== null && road.measuredFlow !== undefined ? 'measured' : 'derived',
         }];
       });
-      setFlowPaths(paths);
+      const flowSignature = paths.map(({ id, d, tone }) => `${id}:${d}:${tone}`).join('|');
+      if (flowSignature !== flowSignatureRef.current) {
+        flowSignatureRef.current = flowSignature;
+        setFlowPaths(paths);
+      }
       setZoomPct(Math.round(cy.zoom() * 100));
     });
   }, []);
