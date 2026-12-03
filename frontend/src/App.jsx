@@ -44,7 +44,8 @@ export default function App() {
   const [selection, setSelection] = useState({ type: null, id: null });
   const [drawerExpanded, setDrawerExpanded] = useState(false);
   const [drawerTab, setDrawerTab] = useState('equations');
-  const [inspectorOpen, setInspectorOpen] = useState(true);
+  // On tablet/phone widths the inspector covers the graph, so start with it closed
+  const [inspectorOpen, setInspectorOpen] = useState(() => window.innerWidth >= 1024);
 
   const [highlightedJunctionId, setHighlightedJunctionId] = useState(null);
   const [highlightedRoadIds, setHighlightedRoadIds] = useState(() => new Set());

@@ -210,12 +210,20 @@ function computeNonOverlappingPillLayout(cy, measuredSizes, containerSize) {
   const tWithOffset = [0.5, 0.38, 0.62];
   const perpOffsets = [22, -22, 40, -40, 58, -58];
 
+  // Cytoscape only exposes edge geometry in model coordinates, so convert to screen pixels.
+  const zoom = cy.zoom();
+  const pan = cy.pan();
+  const toRendered = (pt) =>
+    pt ? { x: pt.x * zoom + pan.x, y: pt.y * zoom + pan.y } : null;
+
+  // Pass 1: read each edge's screen-space geometry (a quadratic Bezier: start, control, end).
+  const geometry = {};
   edges.forEach((edge) => {
-    const mid = edge.renderedMidpoint();
+    const mid = toRendered(edge.midpoint());
     if (!mid || !Number.isFinite(mid.x) || !Number.isFinite(mid.y)) return;
 
-    const p0 = edge.renderedStartEndpoint();
-    const p2 = edge.renderedEndEndpoint();
+    const p0 = toRendered(edge.sourceEndpoint());
+    const p2 = toRendered(edge.targetEndpoint());
     const span = p0 && p2 ? Math.hypot(p2.x - p0.x, p2.y - p0.y) : 0;
     const isValidCurve =
       p0 &&
@@ -230,6 +238,21 @@ function computeNonOverlappingPillLayout(cy, measuredSizes, containerSize) {
       ? { x: 2 * mid.x - 0.5 * (p0.x + p2.x), y: 2 * mid.y - 0.5 * (p0.y + p2.y) }
       : mid;
 
+    // Sample points along the edge so other roads' pills can avoid sitting on this line.
+    const samples = [];
+    if (isValidCurve) {
+      for (let i = 0; i <= 16; i += 1) samples.push(evaluateBezierPoint(p0, p1, p2, i / 16));
+    } else {
+      samples.push(mid);
+    }
+    geometry[edge.id()] = { mid, p0, p1, p2, isValidCurve, samples };
+  });
+
+  // Pass 2: place pills one road at a time, avoiding pills, junctions, and other roads.
+  edges.forEach((edge) => {
+    const geo = geometry[edge.id()];
+    if (!geo) return;
+    const { mid, p0, p1, p2, isValidCurve } = geo;
     const size = measuredSizes[edge.id()] || { width: 108, height: 28 };
     const candidates = [];
 
@@ -278,6 +301,18 @@ function computeNonOverlappingPillLayout(cy, measuredSizes, containerSize) {
       for (const nBox of nodeBoxes) {
         overlap += boxOverlapArea(box, nBox, 6, 6) * 1.5;
       }
+      // A pill sitting on a different road's line is ambiguous, so count those too
+      for (const other of edges) {
+        if (other.id() === edge.id() || !geometry[other.id()]) continue;
+        for (const pt of geometry[other.id()].samples) {
+          if (
+            Math.abs(pt.x - box.x) < box.w / 2 + 4 &&
+            Math.abs(pt.y - box.y) < box.h / 2 + 4
+          ) {
+            overlap += 12;
+          }
+        }
+      }
 
       // Soft preference to keep pills within canvas bounds when possible
       let outPenalty = 0;
@@ -300,6 +335,14 @@ function computeNonOverlappingPillLayout(cy, measuredSizes, containerSize) {
           break;
         }
       }
+    }
+
+    // Keep the pill fully inside the canvas (a dotted leader line still points to its road)
+    if (containerSize.width > size.width + 12) {
+      best = {
+        ...best,
+        x: Math.min(Math.max(best.x, size.width / 2 + 6), containerSize.width - size.width / 2 - 6),
+      };
     }
 
     placedBoxes.push({ x: best.x, y: best.y, w: size.width, h: size.height });
@@ -340,7 +383,8 @@ export default function NetworkCanvas({
   const [pillPositions, setPillPositions] = useState({});
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [zoomPct, setZoomPct] = useState(100);
-  const [legendOpen, setLegendOpen] = useState(true);
+  // Legend starts collapsed on narrower screens so it does not cover junctions
+  const [legendOpen, setLegendOpen] = useState(() => window.innerWidth >= 1536);
   const [roadSourceId, setRoadSourceId] = useState(null);
   const [sensorEditRoadId, setSensorEditRoadId] = useState(null);
 
