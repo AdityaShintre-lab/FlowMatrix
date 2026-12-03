@@ -1,0 +1,32 @@
+# Virtual environments
+backend/.venv/
+.venv/
+venv/
+
+# Frontend dependencies & build
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+
+
+# Python caches & artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment & secrets
+.env
+.env.*
+
+# IDE & OS temporary files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
