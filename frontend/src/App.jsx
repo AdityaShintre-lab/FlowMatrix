@@ -144,6 +144,14 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [solverTrigger, runAnalysis]);
 
+  // Equation highlights belong to one exact graph/measurement state.
+  // Clear them whenever that state changes to avoid stale highlights.
+  useEffect(() => {
+    setPinnedEquationKey(null);
+    setHighlightedJunctionId(null);
+    setHighlightedRoadIds(new Set());
+  }, [solverTrigger, activeScenarioId]);
+
   // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e) => {

@@ -1081,3 +1081,22 @@
   .canvas-controls { max-width: calc(100% - 20px); flex-wrap: wrap; }
   .flow-effects { opacity: .72; }
 }
+
+
+/* Plain-language guidance and warnings */
+.equation-help {
+  margin: 0 0 10px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.results-warning {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border: 1px solid rgba(185, 28, 28, .24);
+  border-radius: 8px;
+  background: #FEF2F2;
+  color: #991B1B;
+  font-size: 12px;
+  line-height: 1.5;
+}

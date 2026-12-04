@@ -107,6 +107,7 @@ export default function RightInspector({
 }) {
   const summary = analysis?.summary;
   const contradiction = analysis?.math?.contradiction;
+  const systemInconsistent = summary?.systemStatus === 'inconsistent';
 
   const selectedRoad =
     selection?.type === 'road'
@@ -259,7 +260,9 @@ export default function RightInspector({
             <div className="card road-explanation">
               <h3 className="card-title">Why this road has this result</h3>
               <p>
-                {selectedRoadAnalysis?.provenance === 'measured'
+                {systemInconsistent
+                  ? 'The network equations conflict, so no road has a valid solved flow yet. Check the red equations below and review the sensor measurements before trusting any road value.'
+                  : selectedRoadAnalysis?.provenance === 'measured'
                   ? `A sensor directly measured ${selectedRoadAnalysis.measuredFlow ?? selectedRoad.measuredFlow ?? 'this road'} vehicles per hour.`
                   : selectedRoadAnalysis?.algebraicStatus === 'exact'
                   ? `The conservation equations determine this road uniquely as ${selectedRoadAnalysis.exactValue} vehicles per hour. Its value is independent of all free variables.`
@@ -306,26 +309,37 @@ export default function RightInspector({
             </div>
 
             <div className="card">
-              <h3 className="card-title">Solver Output</h3>
+              <h3 className="card-title">Road result</h3>
+              {systemInconsistent && (
+                <p className="road-explanation-warning" style={{ margin: '0 0 8px' }}>
+                  No individual road value is reliable while the full network is inconsistent.
+                </p>
+              )}
               <div className="dimension-row">
-                <span>Exact RREF Value</span>
+                <span>Exact mathematical flow</span>
                 <strong className="mono">
-                  {selectedRoadAnalysis?.exactValue !== null &&
-                  selectedRoadAnalysis?.exactValue !== undefined
+                  {systemInconsistent
+                    ? 'No valid value — system inconsistent'
+                    : selectedRoadAnalysis?.exactValue !== null &&
+                      selectedRoadAnalysis?.exactValue !== undefined
                     ? `${selectedRoadAnalysis.exactValue} v/h`
-                    : 'Undetermined'}
+                    : 'Not uniquely determined'}
                 </strong>
               </div>
               <div className="dimension-row">
-                <span>Parametric Form</span>
+                <span>Formula (if not exact)</span>
                 <span className="mono" style={{ fontSize: 12 }}>
-                  {selectedRoadAnalysis?.parametricExpr || '—'}
+                  {systemInconsistent
+                    ? 'Unavailable until the conflict is fixed'
+                    : selectedRoadAnalysis?.parametricExpr || '—'}
                 </span>
               </div>
               <div className="dimension-row">
-                <span>Feasible Range</span>
+                <span>Possible physical range</span>
                 <strong className="mono">
-                  {selectedRoadAnalysis?.bounds
+                  {systemInconsistent
+                    ? 'Not calculated — no valid solution'
+                    : selectedRoadAnalysis?.bounds
                     ? formatBounds(selectedRoadAnalysis.bounds)
                     : '—'}
                 </strong>

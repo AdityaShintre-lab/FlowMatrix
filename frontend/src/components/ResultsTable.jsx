@@ -46,8 +46,13 @@ export default function ResultsTable({
         <div>
           <h2 style={{ margin: 0, fontSize: 16 }}>Network Results Table</h2>
           <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
-            Separated dimensions: Provenance, Algebraic Status, Physical Bounds, Physical Validity
+            Each road’s measurement, mathematical result, possible range and physical check.
           </div>
+          {analysis?.summary?.systemStatus === 'inconsistent' && (
+            <div className="results-warning" role="alert">
+              The network is inconsistent. No calculated road flow is valid until the conflicting measurements or junction inputs are corrected.
+            </div>
+          )}
         </div>
 
         <div className="top-bar-group">
@@ -68,10 +73,10 @@ export default function ResultsTable({
             aria-label="Filter by status"
           >
             <option value="all">All Roads</option>
-            <option value="exact">Exact (RREF)</option>
-            <option value="bounded">Bounded (LP)</option>
-            <option value="unbounded">Unbounded</option>
-            <option value="fault">Physical Faults</option>
+            <option value="exact">Exactly known</option>
+            <option value="bounded">Limited range</option>
+            <option value="unbounded">No finite range</option>
+            <option value="fault">Physical problems</option>
           </select>
         </div>
       </div>
@@ -82,11 +87,11 @@ export default function ResultsTable({
             <tr>
               <th>Road</th>
               <th>Route</th>
-              <th>Provenance</th>
-              <th>Algebraic</th>
-              <th>Bounds / Display</th>
-              <th>Physical Validity</th>
-              <th>Exact Flow / LP Range</th>
+              <th>Source</th>
+              <th>Math result</th>
+              <th>Possible range</th>
+              <th>Physical check</th>
+              <th>Flow / range</th>
               <th>Method</th>
               <th>Capacity</th>
             </tr>

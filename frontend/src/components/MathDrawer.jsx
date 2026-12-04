@@ -76,6 +76,16 @@ export default function MathDrawer({
               ? `Rank(A) = ${summary.rank} · Free Vars = ${summary.freeVariableCount}`
               : 'No matrix'}
           </span>
+          {pinnedEquationKey && (
+            <button
+              type="button"
+              className="canvas-ctrl-btn"
+              onClick={() => onPinEquation?.(null)}
+              title="Clear the pinned equation highlight"
+            >
+              Clear highlight
+            </button>
+          )}
           <button
             type="button"
             className="canvas-ctrl-btn"
@@ -105,6 +115,11 @@ export default function MathDrawer({
                 </div>
               )}
 
+              {equations.length > 0 && (
+                <p className="equation-help">
+                  Select an equation to highlight the junction and roads it describes. Select it again or use “Clear highlight” to remove the highlight.
+                </p>
+              )}
               {equations.length === 0 ? (
                 <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
                   Add junctions and roads to generate conservation equations.
@@ -121,7 +136,7 @@ export default function MathDrawer({
                       role="button"
                       tabIndex={0}
                       aria-pressed={pinnedEquationKey === `${eq.sourceType}-${eq.sourceId}`}
-                      title="Click or press Enter to pin this equation and highlight its network elements"
+                      title="Select to highlight this equation's junction and roads"
                       onClick={() => onPinEquation?.(eq)}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter' || event.key === ' ') {
